@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>保研复习中枢 · 智能看板</title>
+    <!-- SortableJS 拖拽 -->
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        /* ---------- 全局变量 (此处省略，与之前完全一致，以节省篇幅) ---------- */
+        :root { --primary: #2c3e66; --primary-light: #3b5e7a; --primary-soft: #eef2ff; --bg-body: #f1f5f9; --card-bg: #ffffff; --text-main: #0f172a; --text-muted: #475569; --border-light: #e2e8f0; --danger: #ef4444; --danger-bg: #fee2e2; --success: #10b981; --success-bg: #d1fae5; --warning: #f59e0b; --warning-bg: #fef3c7; --radius-card: 1.5rem; --shadow-sm: 0 1px 3px rgba(0,0,0,0.05); --transition: all 0.2s ease; }
+        body.dark { --primary: #5b7c99; --primary-light: #7b9cbb; --primary-soft: #1e2a3a; --bg-body: #0f172a; --card-bg: #1e293b; --text-main: #f1f5f9; --text-muted: #cbd5e1; --border-light: #334155; --danger-bg: #450a0a; --success-bg: #064e3b; --warning-bg: #451a03; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg-body); color: var(--text-main); font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding: 2rem 1rem; line-height: 1.5; transition: background 0.3s, color 0.2s; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap');
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { background: var(--card-bg); border-radius: var(--radius-card); padding: 1rem 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border: 1px solid var(--border-light); }
+        h1 { font-size: 1.6rem; background: linear-gradient(135deg, var(--primary), var(--primary-light)); background-clip: text; -webkit-background-clip: text; color: transparent; font-weight: 700; }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 0.8rem; align-items: center; }
+        .theme-picker { display: flex; align-items: center; gap: 0.5rem; background: var(--bg-body); padding: 0.3rem 0.8rem; border-radius: 2rem; border: 1px solid var(--border-light); }
+        #themeColorInput { width: 32px; height: 32px; border: none; background: transparent; cursor: pointer; border-radius: 50%; padding: 0; border: 2px solid var(--border-light); }
+        .dark-mode-toggle { background: var(--primary-soft); border: none; padding: 0.4rem 0.9rem; border-radius: 2rem; cursor: pointer; font-size: 0.85rem; font-weight: 500; color: var(--text-main); }
+        .custom-date { background: var(--primary-soft); padding: 0.3rem 1rem; border-radius: 2rem; display: inline-flex; align-items: center; gap: 0.5rem; }
+        .custom-date label { font-size: 0.85rem; }
+        #targetDate { background: transparent; border: none; color: var(--text-main); font-weight: 500; font-size: 0.9rem; padding: 0.2rem 0; cursor: pointer; }
+        .countdown-display { font-weight: bold; background: var(--primary); color: white; padding: 0.2rem 0.8rem; border-radius: 2rem; font-size: 0.85rem; }
+        .checkin-widget { display: flex; align-items: center; gap: 0.5rem; background: var(--primary-soft); padding: 0.2rem 1rem 0.2rem 0.8rem; border-radius: 2rem; }
+        .checkin-btn { background: var(--primary); color: white; border: none; padding: 0.2rem 0.8rem; border-radius: 2rem; font-size: 0.8rem; cursor: pointer; transition: 0.1s; }
+        .checkin-btn.disabled { background: var(--text-muted); cursor: default; opacity: 0.6; }
+        .checkin-stats { font-size: 0.8rem; color: var(--text-main); }
+        .stats-dashboard { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; background: var(--card-bg); border-radius: var(--radius-card); padding: 0.8rem 1.5rem; align-items: center; justify-content: space-between; border: 1px solid var(--border-light); }
+        .global-progress { display: flex; align-items: center; gap: 0.8rem; }
+        .progress-circle { width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(closest-side, var(--card-bg) 79%, transparent 80% 100%), conic-gradient(var(--primary) 0deg, var(--primary-soft) 0deg); }
+        .stats-badge { background: var(--primary-soft); padding: 0.2rem 0.8rem; border-radius: 2rem; font-size: 0.85rem; }
+        .add-subject-card { background: var(--card-bg); border-radius: var(--radius-card); padding: 0.8rem 1.5rem; margin-bottom: 2rem; display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; border: 1px solid var(--border-light); }
+        input, select, button { font-family: inherit; }
+        button { background: var(--primary); color: white; border: none; padding: 0.4rem 1rem; border-radius: 2rem; font-weight: 500; cursor: pointer; transition: var(--transition); }
+        button:hover:not(:disabled) { filter: brightness(0.92); transform: scale(0.97); }
+        .btn-outline { background: transparent; color: var(--primary); border: 1px solid var(--primary); }
+        .subjects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 1.5rem; }
+        .subject-card { background: var(--card-bg); border-radius: var(--radius-card); border: 1px solid var(--border-light); overflow: hidden; }
+        .subject-header { padding: 0.6rem 1rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-light); background: var(--primary-soft); cursor: grab; }
+        .subject-name { font-weight: 700; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.95rem; }
+        .progress-bar-small { width: 70px; height: 5px; background: var(--border-light); border-radius: 3px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--primary); width: 0%; }
+        .knowledge-list { padding: 0.6rem; max-height: 380px; overflow-y: auto; }
+        .knowledge-item { background: var(--bg-body); margin-bottom: 0.6rem; padding: 0.5rem; border-radius: 1rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-left: 4px solid var(--primary); cursor: grab; font-size: 0.85rem; }
+        .knowledge-item.mastery-0 { border-left-color: var(--danger); background: var(--danger-bg); }
+        .knowledge-item.mastery-1 { border-left-color: var(--warning); background: var(--warning-bg); }
+        .knowledge-item.mastery-2 { border-left-color: var(--success); background: var(--success-bg); }
+        .item-text { flex: 3; word-break: break-word; }
+        .mastery-badge { font-size: 1.1rem; cursor: pointer; background: var(--card-bg); padding: 0.1rem 0.4rem; border-radius: 2rem; }
+        .delete-item { background: none; color: var(--text-muted); font-size: 0.75rem; padding: 0.1rem 0.4rem; }
+        .delete-item:hover { color: var(--danger); background: var(--danger-bg); }
+        .add-knowledge { display: flex; gap: 0.4rem; padding: 0.6rem; border-top: 1px solid var(--border-light); background: var(--card-bg); }
+        .add-knowledge input, .add-knowledge select { padding: 0.3rem; border-radius: 2rem; border: 1px solid var(--border-light); background: var(--bg-body); color: var(--text-main); font-size: 0.8rem; }
+        footer { margin-top: 2rem; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
+        @media (max-width: 640px) { body { padding: 1rem; } .subjects-grid { grid-template-columns: 1fr; } .stats-dashboard { flex-direction: column; align-items: stretch; } }
+        .sortable-drag { opacity: 0.4; }
+        /* 登录模态框样式 */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+        .modal-content { background-color: var(--card-bg); margin: auto; padding: 2rem; border-radius: var(--radius-card); width: 90%; max-width: 450px; border: 1px solid var(--border-light); color: var(--text-main); }
+        .modal .close { color: var(--text-muted); float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .modal .close:hover { color: var(--text-main); }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.3rem; font-weight: 500; }
+        .form-group input { width: 100%; padding: 0.6rem; border: 1px solid var(--border-light); border-radius: 1rem; background: var(--bg-body); color: var(--text-main); }
+        .auth-switch { text-align: center; margin-top: 1rem; cursor: pointer; color: var(--primary); }
+        .error-message { color: var(--danger); font-size: 0.8rem; margin-top: 0.5rem; text-align: center; }
+        .user-info { display: flex; align-items: center; gap: 1rem; background: var(--primary-soft); padding: 0.2rem 1rem; border-radius: 2rem; }
+        .user-email { font-size: 0.8rem; color: var(--text-main); }
+        #logoutBtn { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 0.2rem 0.6rem; font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📘 保研复习 · 智能中枢</h1>
+        <div class="toolbar">
+            <div class="theme-picker">
+                <label>🎨</label>
+                <input type="color" id="themeColorInput" value="#2c3e66">
+            </div>
+            <button id="darkModeToggle" class="dark-mode-toggle">🌙</button>
+            <div class="custom-date">
+                <label>📅 面试</label>
+                <input type="date" id="targetDate">
+                <span class="countdown-display" id="countdownText"></span>
+            </div>
+            <div class="checkin-widget" id="checkinWidget">
+                <span class="checkin-stats" id="checkinStats">📅 0天 🔥0</span>
+                <button id="checkinBtn" class="checkin-btn">签到</button>
+            </div>
+            <!-- 用户区域：未登录时显示登录按钮，登录后显示邮箱和退出按钮 -->
+            <div id="userArea">
+                <button id="showLoginBtn" class="btn-outline">登录/注册</button>
+                <div id="userInfo" style="display: none;" class="user-info">
+                    <span class="user-email" id="userEmail"></span>
+                    <button id="logoutBtn">退出</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局仪表盘 -->
+    <div class="stats-dashboard">
+        <div class="global-progress">
+            <div class="progress-circle" id="globalProgressCircle"></div>
+            <div class="progress-stats">
+                <div>📊 掌握率</div>
+                <strong id="globalPercent">0%</strong>
+            </div>
+        </div>
+        <div class="stats-badge" id="statsBadge">📚 0知识点 | 0科目</div>
+        <div style="display: flex; gap: 0.5rem;">
+            <button id="filterUnmasteredBtn" class="btn-outline" style="padding:0.2rem 0.8rem;">🔴 未掌握</button>
+            <button id="resetFilterBtn" class="btn-outline" style="padding:0.2rem 0.8rem;">🔄 全部</button>
+        </div>
+    </div>
+
+    <div class="add-subject-card">
+        <input type="text" id="newSubjectName" placeholder="新科目名称" autocomplete="off">
+        <button id="addSubjectBtn">➕ 添加科目</button>
+        <button id="clearAllDataBtn" class="btn-outline" style="border-color:var(--danger); color:var(--danger);">重置</button>
+        <button id="exportDataBtn" class="btn-outline">📥 导出</button>
+        <input type="file" id="importFileInput" accept=".json" style="display:none;">
+        <button id="importDataBtn" class="btn-outline">📤 导入</button>
+    </div>
+
+    <div id="subjectsContainer" class="subjects-grid"></div>
+    <footer>💡 拖拽排序 | 点击🔴🟡🟢切换掌握度 | 签到每日一次</footer>
+</div>
+
+<!-- 登录/注册模态框 -->
+<div id="authModal" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <div id="loginForm">
+            <h3>登录</h3>
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" id="loginEmail" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="loginPassword" placeholder="密码">
+            </div>
+            <button id="doLoginBtn" style="width:100%;">登录</button>
+            <div class="auth-switch" id="toRegisterBtn">没有账号？去注册</div>
+            <div class="auth-switch" id="forgotPasswordBtn">忘记密码？</div>
+            <div id="loginError" class="error-message"></div>
+        </div>
+        <div id="registerForm" style="display:none;">
+            <h3>注册</h3>
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" id="registerEmail" placeholder="your@email.com">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <input type="password" id="registerPassword" placeholder="密码">
+            </div>
+            <button id="doRegisterBtn" style="width:100%;">注册</button>
+            <div class="auth-switch" id="toLoginBtn">已有账号？去登录</div>
+            <div id="registerError" class="error-message"></div>
+        </div>
+        <div id="resetPasswordForm" style="display:none;">
+            <h3>重置密码</h3>
+            <div class="form-group">
+                <label>邮箱</label>
+                <input type="email" id="resetEmail" placeholder="your@email.com">
+            </div>
+            <button id="doResetBtn" style="width:100%;">发送重置邮件</button>
+            <div class="auth-switch" id="backToLoginBtn">返回登录</div>
+            <div id="resetError" class="error-message"></div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    // 导入 Firebase SDK
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, onAuthStateChanged, sendEmailVerification } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, collection, query, getDocs, addDoc, updateDoc, arrayUnion, arrayRemove } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
+    import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js';
+
+    // TODO: 替换为你的 Firebase 项目配置
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_AUTH_DOMAIN",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_STORAGE_BUCKET",
+        messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    // ---------- 原有数据逻辑 (适配云端存储) ----------
+    let subjects = [];
+    let targetInterviewDate = null;
+    let filterOnlyUnmastered = false;
+    let sortableInstances = [];
+    let checkedDates = new Set();
+    let currentUser = null;
+
+    const masteryEmoji = ['🔴', '🟡', '🟢'];
+
+    // 辅助函数
+    function adjustColorBrightness(hex, percent) {
+        if (hex.startsWith('#')) hex = hex.slice(1);
+        let r = parseInt(hex.substr(0,2),16), g = parseInt(hex.substr(1,2),16), b = parseInt(hex.substr(2,2),16);
+        r = Math.min(255, r + percent); g = Math.min(255, g + percent); b = Math.min(255, b + percent);
+        return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+    }
+
+    function updateDarkModeButtonText() {
+        const btn = document.getElementById('darkModeToggle');
+        btn.innerHTML = document.body.classList.contains('dark') ? '☀️' : '🌙';
+    }
+
+    // 签到相关
+    function getTodayStr() {
+        const today = new Date();
+        return today.toISOString().split('T')[0];
+    }
+    function isTodayChecked() {
+        return checkedDates.has(getTodayStr());
+    }
+    async function doCheckin() {
+        if (!currentUser) return;
+        if (isTodayChecked()) return;
+        checkedDates.add(getTodayStr());
+        // 同步到云端
+        await setDoc(doc(db, 'users', currentUser.uid, 'private', 'checkins'), { dates: Array.from(checkedDates) }, { merge: true });
+        updateCheckinUI();
+        renderAll(); // 刷新可能依赖统计的仪表盘无变化，但为了全局一致性
+    }
+    function computeStreak() {
+        let streak = 0;
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        let current = new Date(today);
+        while (true) {
+            const dateStr = current.toISOString().split('T')[0];
+            if (checkedDates.has(dateStr)) streak++;
+            else break;
+            current.setDate(current.getDate() - 1);
+        }
+        return streak;
+    }
+    function updateCheckinUI() {
+        const total = checkedDates.size;
+        const streak = computeStreak();
+        document.getElementById('checkinStats').innerHTML = `📅 ${total} 🔥 ${streak}`;
+        const btn = document.getElementById('checkinBtn');
+        if (isTodayChecked()) {
+            btn.textContent = '✅ 已签';
+            btn.disabled = true;
+            btn.classList.add('disabled');
+        } else {
+            btn.textContent = '📅 签到';
+            btn.disabled = false;
+            btn.classList.remove('disabled');
+        }
+    }
+
+    // 知识点统计
+    function computeStats() {
+        let totalItems = 0, totalMastery = 0;
+        subjects.forEach(sub => { sub.items.forEach(item => { totalItems++; totalMastery += item.mastery; }); });
+        const avgPercent = totalItems === 0 ? 0 : (totalMastery / (totalItems * 2)) * 100;
+        const masteredCount = subjects.reduce((acc,sub) => acc + sub.items.filter(i => i.mastery === 2).length, 0);
+        return { totalItems, avgPercent, masteredCount, totalSubjects: subjects.length };
+    }
+    function updateGlobalDashboard() {
+        const stats = computeStats();
+        const percent = Math.round(stats.avgPercent);
+        document.getElementById('globalPercent').innerText = `${percent}%`;
+        document.getElementById('statsBadge').innerHTML = `📚 ${stats.totalItems}知识点 | ${stats.totalSubjects}科 | ✅${stats.masteredCount}`;
+        const angle = (percent / 100) * 360;
+        const circle = document.getElementById('globalProgressCircle');
+        circle.style.background = `radial-gradient(closest-side, var(--card-bg) 79%, transparent 80% 100%), conic-gradient(var(--primary) 0deg ${angle}deg, var(--primary-soft) ${angle}deg 360deg)`;
+    }
+    function getSubjectProgress(subject) {
+        if (!subject.items.length) return 0;
+        const total = subject.items.reduce((s,i) => s + i.mastery, 0);
+        return (total / (subject.items.length * 2)) * 100;
+    }
+
+    // CRUD (需要同步到云端)
+    async function saveUserData() {
+        if (!currentUser) return;
+        await setDoc(doc(db, 'users', currentUser.uid, 'private', 'reviewData'), {
+            subjects: subjects,
+            targetInterviewDate: targetInterviewDate,
+            checkedDates: Array.from(checkedDates)
+        }, { merge: true });
+    }
+
+    async function deleteSubject(subId) {
+        subjects = subjects.filter(s => s.id !== subId);
+        await saveUserData();
+        renderAll();
+    }
+    async function deleteKnowledge(subId, itemId) {
+        const sub = subjects.find(s => s.id === subId);
+        if (sub) { sub.items = sub.items.filter(i => i.id !== itemId); await saveUserData(); renderAll(); }
+    }
+    async function addKnowledge(subId, text, mastery) {
+        const sub = subjects.find(s => s.id === subId);
+        if (sub) { sub.items.push({ id: Date.now()+'-'+Math.random(), text, mastery }); await saveUserData(); renderAll(); }
+    }
+    async function cycleMastery(subId, itemId) {
+        const sub = subjects.find(s => s.id === subId);
+        if (sub) {
+            const item = sub.items.find(i => i.id === itemId);
+            if (item) { item.mastery = (item.mastery + 1) % 3; await saveUserData(); renderAll(); }
+        }
+    }
+    async function addSubject(name) {
+        if(name.trim()){ subjects.push({ id: Date.now()+'-'+name, name: name.trim(), items: [] }); await saveUserData(); renderAll(); }
+    }
+    async function resetAll() {
+        if(confirm('⚠️ 重置所有数据？')) {
+            subjects = [
+                { id: 'sub1', name: '数据结构', items: [{ id: 'it1', text: '快速排序时间复杂度', mastery: 1 }, { id: 'it2', text: '红黑树旋转', mastery: 0 }] },
+                { id: 'sub2', name: '高等数学', items: [{ id: 'it3', text: '泰勒公式展开', mastery: 2 }, { id: 'it4', text: '二重积分计算', mastery: 0 }] }
+            ];
+            const d = new Date(); d.setDate(d.getDate()+30); targetInterviewDate = d.toISOString().split('T')[0];
+            document.getElementById('targetDate').value = targetInterviewDate;
+            checkedDates.clear();
+            await saveUserData();
+            renderAll();
+            updateCheckinUI();
+        }
+    }
+    function exportData() {
+        const data = { subjects, targetInterviewDate, checkedDates: Array.from(checkedDates), version: '2.2' };
+        const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `baoyan_backup_${new Date().toISOString().slice(0,19)}.json`;
+        a.click(); URL.revokeObjectURL(a.href);
+    }
+    function importData(file) {
+        const reader = new FileReader();
+        reader.onload = async (e) => {
+            try {
+                const imported = JSON.parse(e.target.result);
+                if (imported.subjects) subjects = imported.subjects;
+                if (imported.targetInterviewDate) targetInterviewDate = imported.targetInterviewDate;
+                if (imported.checkedDates) checkedDates = new Set(imported.checkedDates);
+                await saveUserData();
+                renderAll();
+                updateCheckinUI();
+                alert('导入成功');
+            } catch(err) { alert('文件错误'); }
+        };
+        reader.readAsText(file);
+    }
+    function updateCountdown() {
+        const el = document.getElementById('countdownText');
+        if (!targetInterviewDate) { el.innerText = '未设'; return; }
+        const today = new Date(); today.setHours(0,0,0,0);
+        const target = new Date(targetInterviewDate); target.setHours(0,0,0,0);
+        const diff = Math.ceil((target - today) / 86400000);
+        if (diff < 0) el.innerText = `已过${-diff}`;
+        else if (diff === 0) el.innerText = '今天';
+        else el.innerText = `${diff}天`;
+    }
+    function escapeHtml(str) { return str? str.replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])) : ''; }
+
+    function renderAll() {
+        const container = document.getElementById('subjectsContainer');
+        if (!container) return;
+        if (sortableInstances.length) { sortableInstances.forEach(i=>i.destroy()); sortableInstances=[]; }
+        if (!subjects.length) { container.innerHTML = `<div style="grid-column:1/-1; text-align:center; background:var(--card-bg); border-radius:2rem; padding:2rem;">📭 暂无科目</div>`; updateGlobalDashboard(); updateCountdown(); return; }
+        let html = '';
+        subjects.forEach(subject => {
+            let itemsToRender = filterOnlyUnmastered ? subject.items.filter(i => i.mastery !== 2) : subject.items;
+            const progressPercent = getSubjectProgress(subject);
+            const itemsHtml = itemsToRender.length === 0 ? `<div class="empty-tips">✨ 暂无或已掌握</div>` :
+                itemsToRender.map(item => `<div class="knowledge-item mastery-${item.mastery}" data-item-id="${item.id}"><span class="item-text">${escapeHtml(item.text)}</span><span class="mastery-badge" data-subid="${subject.id}" data-itemid="${item.id}">${masteryEmoji[item.mastery]}</span><button class="delete-item small-btn" data-subid="${subject.id}" data-itemid="${item.id}">删除</button></div>`).join('');
+            html += `<div class="subject-card" data-subject-id="${subject.id}"><div class="subject-header" data-subject-id="${subject.id}"><div class="subject-name"><span>📖 ${escapeHtml(subject.name)}</span><div class="progress-bar-small"><div class="progress-fill" style="width: ${progressPercent}%;"></div></div></div><button class="delete-subject" data-subid="${subject.id}">删除科目</button></div><div class="knowledge-list" data-subject-id="${subject.id}">${itemsHtml}</div><div class="add-knowledge"><input type="text" class="new-knowledge-input" data-subid="${subject.id}" placeholder="新知识点"><select class="mastery-select" data-subid="${subject.id}"><option value="0">🔴</option><option value="1">🟡</option><option value="2">🟢</option></select><button class="small-btn add-knowledge-btn" data-subid="${subject.id}">添加</button></div></div>`;
+        });
+        container.innerHTML = html;
+        // 事件绑定
+        document.querySelectorAll('.delete-subject').forEach(btn => btn.addEventListener('click', async (e) => { e.stopPropagation(); await deleteSubject(btn.getAttribute('data-subid')); }));
+        document.querySelectorAll('.mastery-badge').forEach(b => b.addEventListener('click', async (e) => { await cycleMastery(b.getAttribute('data-subid'), b.getAttribute('data-itemid')); }));
+        document.querySelectorAll('.delete-item').forEach(btn => btn.addEventListener('click', async (e) => { await deleteKnowledge(btn.getAttribute('data-subid'), btn.getAttribute('data-itemid')); }));
+        document.querySelectorAll('.add-knowledge-btn').forEach(btn => btn.addEventListener('click', async () => { const subId = btn.getAttribute('data-subid'); const input = document.querySelector(`.new-knowledge-input[data-subid="${subId}"]`); const select = document.querySelector(`.mastery-select[data-subid="${subId}"]`); if(input.value.trim()) await addKnowledge(subId, input.value.trim(), parseInt(select.value)); input.value = ''; }));
+        document.querySelectorAll('.new-knowledge-input').forEach(inp => inp.addEventListener('keypress', async (e) => { if(e.key==='Enter'){ const subId=inp.getAttribute('data-subid'); const select=document.querySelector(`.mastery-select[data-subid="${subId}"]`); if(inp.value.trim()) await addKnowledge(subId, inp.value.trim(), parseInt(select.value)); inp.value=''; } }));
+        // 科目拖拽
+        new Sortable(document.getElementById('subjectsContainer'), { animation:200, handle:'.subject-header', onEnd:async()=>{ const newOrder=[]; document.querySelectorAll('.subject-card').forEach(c=>{ const id=c.getAttribute('data-subject-id'); const found=subjects.find(s=>s.id===id); if(found) newOrder.push(found); }); if(newOrder.length) subjects=newOrder; await saveUserData(); renderAll(); } });
+        // 知识点拖拽
+        document.querySelectorAll('.knowledge-list').forEach(list => { const subId = list.getAttribute('data-subject-id'); const sortable = new Sortable(list, { animation:150, handle:'.knowledge-item', onEnd:async()=>{ const subject=subjects.find(s=>s.id===subId); if(subject){ const newItems=[]; list.querySelectorAll('.knowledge-item').forEach(el=>{ const itemId=el.getAttribute('data-item-id'); const found=subject.items.find(i=>i.id===itemId); if(found) newItems.push(found); }); if(newItems.length) subject.items=newItems; await saveUserData(); } } }); sortableInstances.push(sortable); });
+        updateGlobalDashboard(); updateCountdown();
+    }
+
+    // ---------- 认证相关 ----------
+    const modal = document.getElementById('authModal');
+    const loginFormDiv = document.getElementById('loginForm');
+    const registerFormDiv = document.getElementById('registerForm');
+    const resetFormDiv = document.getElementById('resetPasswordForm');
+    const showLoginBtn = document.getElementById('showLoginBtn');
+    const userInfoDiv = document.getElementById('userInfo');
+    const userEmailSpan = document.getElementById('userEmail');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const closeBtn = document.getElementsByClassName('close')[0];
+    const toRegisterBtn = document.getElementById('toRegisterBtn');
+    const toLoginBtn = document.getElementById('toLoginBtn');
+    const forgotPasswordBtn = document.getElementById('forgotPasswordBtn');
+    const backToLoginBtn = document.getElementById('backToLoginBtn');
+
+    function showModal(formToShow) {
+        loginFormDiv.style.display = 'none';
+        registerFormDiv.style.display = 'none';
+        resetFormDiv.style.display = 'none';
+        if (formToShow === 'login') loginFormDiv.style.display = 'block';
+        else if (formToShow === 'register') registerFormDiv.style.display = 'block';
+        else if (formToShow === 'reset') resetFormDiv.style.display = 'block';
+        modal.style.display = 'flex';
+    }
+
+    closeBtn.onclick = () => modal.style.display = 'none';
+    window.onclick = (event) => { if (event.target == modal) modal.style.display = 'none'; };
+    showLoginBtn.onclick = () => showModal('login');
+    toRegisterBtn.onclick = () => showModal('register');
+    toLoginBtn.onclick = () => showModal('login');
+    forgotPasswordBtn.onclick = () => showModal('reset');
+    backToLoginBtn.onclick = () => showModal('login');
+
+    document.getElementById('doLoginBtn').onclick = async () => {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const errorDiv = document.getElementById('loginError');
+        try {
+            await signInWithEmailAndPassword(auth, email, password);
+            modal.style.display = 'none';
+            errorDiv.innerText = '';
+        } catch (error) {
+            errorDiv.innerText = error.message;
+        }
+    };
+    document.getElementById('doRegisterBtn').onclick = async () => {
+        const email = document.getElementById('registerEmail').value;
+        const password = document.getElementById('registerPassword').value;
+        const errorDiv = document.getElementById('registerError');
+        try {
+            const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+            // 发送邮箱验证
+            await sendEmailVerification(userCredential.user);
+            alert('注册成功！请查收邮箱并验证。');
+            modal.style.display = 'none';
+            errorDiv.innerText = '';
+        } catch (error) {
+            errorDiv.innerText = error.message;
+        }
+    };
+    document.getElementById('doResetBtn').onclick = async () => {
+        const email = document.getElementById('resetEmail').value;
+        const errorDiv = document.getElementById('resetError');
+        try {
+            await sendPasswordResetEmail(auth, email);
+            alert('密码重置邮件已发送，请查收邮箱。');
+            modal.style.display = 'none';
+            errorDiv.innerText = '';
+        } catch (error) {
+            errorDiv.innerText = error.message;
+        }
+    };
+    logoutBtn.onclick = async () => {
+        await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+        if (user) {
+            currentUser = user;
+            userEmailSpan.innerText = user.email;
+            showLoginBtn.style.display = 'none';
+            userInfoDiv.style.display = 'flex';
+            // 从云端加载用户数据
+            const docRef = doc(db, 'users', user.uid, 'private', 'reviewData');
+            const docSnap = await getDoc(docRef);
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                subjects = data.subjects || [];
+                targetInterviewDate = data.targetInterviewDate || null;
+                checkedDates = new Set(data.checkedDates || []);
+                document.getElementById('targetDate').value = targetInterviewDate || '';
+            } else {
+                // 初始化默认数据
+                subjects = [
+                    { id: 'sub1', name: '数据结构', items: [{ id: 'it1', text: '快速排序时间复杂度', mastery: 1 }, { id: 'it2', text: '红黑树旋转', mastery: 0 }] },
+                    { id: 'sub2', name: '高等数学', items: [{ id: 'it3', text: '泰勒公式展开', mastery: 2 }, { id: 'it4', text: '二重积分计算', mastery: 0 }] },
+                    { id: 'sub3', name: '英语口语', items: [{ id: 'it5', text: '自我介绍1分钟', mastery: 1 }, { id: 'it6', text: '科研经历英文描述', mastery: 0 }] }
+                ];
+                const d = new Date(); d.setDate(d.getDate() + 30);
+                targetInterviewDate = d.toISOString().split('T')[0];
+                checkedDates = new Set();
+                document.getElementById('targetDate').value = targetInterviewDate;
+                await saveUserData();
+            }
+            renderAll();
+            updateCheckinUI();
+        } else {
+            currentUser = null;
+            showLoginBtn.style.display = 'inline-block';
+            userInfoDiv.style.display = 'none';
+            subjects = [];
+            targetInterviewDate = null;
+            checkedDates.clear();
+            renderAll();
+            updateCheckinUI();
+            // 未登录时显示提示
+            document.getElementById('subjectsContainer').innerHTML = `<div style="grid-column:1/-1; text-align:center; background:var(--card-bg); border-radius:2rem; padding:2rem;">👋 请先登录以使用复习看板</div>`;
+        }
+    });
+
+    // 其他事件绑定
+    document.getElementById('addSubjectBtn').onclick = async () => { const inp=document.getElementById('newSubjectName'); if(inp.value.trim()) await addSubject(inp.value.trim()); inp.value=''; };
+    document.getElementById('clearAllDataBtn').onclick = resetAll;
+    document.getElementById('exportDataBtn').onclick = exportData;
+    document.getElementById('importDataBtn').onclick = () => document.getElementById('importFileInput').click();
+    document.getElementById('importFileInput').onchange = (e) => { if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; };
+    document.getElementById('filterUnmasteredBtn').onclick = () => { filterOnlyUnmastered=true; renderAll(); };
+    document.getElementById('resetFilterBtn').onclick = () => { filterOnlyUnmastered=false; renderAll(); };
+    document.getElementById('targetDate').onchange = async (e) => { targetInterviewDate=e.target.value; await saveUserData(); updateCountdown(); };
+    document.getElementById('themeColorInput').oninput = (e) => { const c=e.target.value; document.documentElement.style.setProperty('--primary',c); document.documentElement.style.setProperty('--primary-light', adjustColorBrightness(c,40)); };
+    document.getElementById('darkModeToggle').onclick = () => { document.body.classList.toggle('dark'); updateDarkModeButtonText(); };
+    document.getElementById('checkinBtn').onclick = () => { if(!isTodayChecked()) doCheckin(); };
+    
+    // 加载主题色等
+    const savedColor = localStorage.getItem('baoyan_theme_color');
+    if (savedColor) {
+        document.getElementById('themeColorInput').value = savedColor;
+        document.documentElement.style.setProperty('--primary', savedColor);
+        document.documentElement.style.setProperty('--primary-light', adjustColorBrightness(savedColor, 40));
+    }
+    const darkMode = localStorage.getItem('baoyan_dark_mode');
+    if (darkMode === 'dark') document.body.classList.add('dark');
+    updateDarkModeButtonText();
+</script>
+</body>
+</html>
